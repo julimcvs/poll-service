@@ -8,12 +8,14 @@ import {
   Post,
   Query,
   Req,
+  Sse,
 } from '@nestjs/common';
 import type {
   CreatePollInput,
   EditPollInput,
 } from './application/polls.application.service';
 import { PollsApplicationService } from './application/polls.application.service';
+import { PollEventService } from './application/poll-event.service';
 
 interface VotePollInput {
   optionId: string;
@@ -23,6 +25,7 @@ interface VotePollInput {
 export class PollsController {
   constructor(
     private readonly pollsApplicationService: PollsApplicationService,
+    private readonly pollEvents: PollEventService,
   ) {}
 
   @Post()
@@ -58,6 +61,11 @@ export class PollsController {
   @Get(':id')
   async getDetails(@Param('id') id: string) {
     return await this.pollsApplicationService.getPollDetails(id);
+  }
+
+  @Sse(':id/events')
+  events(@Param('id') id: string) {
+    return this.pollEvents.stream(id);
   }
 
   @Post(':id/vote')

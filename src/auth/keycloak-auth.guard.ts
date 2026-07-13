@@ -11,6 +11,13 @@ export class KeycloakAuthGuard implements CanActivate {
     const request = context.switchToHttp().getRequest();
     const authorization = request.headers.authorization;
 
+    const isSseEndpoint =
+      request.method === 'GET' && /^\/polls\/[^/]+\/events$/.test(request.url);
+
+    if (isSseEndpoint) {
+      return true;
+    }
+
     if (!authorization?.startsWith('Bearer ')) {
       throw new UnauthorizedException('Bearer token is required');
     }

@@ -8,6 +8,7 @@ import { Poll } from '../domain/models/poll.model';
 import { PollRepositoryPort } from '../domain/repository/poll.repository';
 import { PollDetailsDto } from '../domain/dto/poll-details.dto';
 import { OptionDetailsDto } from '../domain/dto/option-details.dto';
+import { PollEventPublisher } from '../domain/publisher/poll-event.publisher';
 
 export interface CreatePollInput {
   question: string;
@@ -25,7 +26,10 @@ export interface EditPollInput {
 
 @Injectable()
 export class PollsApplicationService {
-  constructor(private readonly pollRepository: PollRepositoryPort) {}
+  constructor(
+    private readonly pollRepository: PollRepositoryPort,
+    private readonly pollEventPublisher: PollEventPublisher,
+  ) {}
 
   async createPoll(input: CreatePollInput): Promise<Poll> {
     this.validateBasicData(
@@ -84,7 +88,9 @@ export class PollsApplicationService {
       })),
     );
 
-    return this.pollRepository.update(updated);
+    const response = await this.pollRepository.update(updated);
+    this.pollEventPublisher.publish(id, 'poll.updated');
+    return response;
   }
 
   async deletePoll(id: string): Promise<void> {
@@ -93,6 +99,7 @@ export class PollsApplicationService {
       throw new NotFoundException('Poll not found');
     }
 
+    this.pollEventPublisher.publish(id, 'poll.deleted');
     await this.pollRepository.delete(id);
   }
 
@@ -141,6 +148,7 @@ export class PollsApplicationService {
     }
 
     await this.pollRepository.vote(optionId, userId);
+    this.pollEventPublisher.publish(pollId, 'poll.updated');
   }
 
   private toPoll(poll: Poll): Poll {
