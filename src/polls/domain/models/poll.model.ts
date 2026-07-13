@@ -4,7 +4,7 @@ export class Poll {
     public readonly question: string,
     public readonly startDate: Date,
     public readonly endDate: Date,
-    public readonly options: Array<{ id: string; text: string }>,
+    public readonly options: Array<{ id?: string; text: string }>,
   ) {}
 
   get status(): 'not_started' | 'started' | 'finished' {

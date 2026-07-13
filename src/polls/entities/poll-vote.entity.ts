@@ -5,7 +5,7 @@ import {
   JoinColumn,
   ManyToOne,
   PrimaryGeneratedColumn,
-  Relation,
+  type Relation,
 } from 'typeorm';
 import { PollOption } from './poll-option.entity';
 
@@ -20,7 +20,9 @@ export class PollVote {
   @Column({ name: 'user_id', type: 'uuid' })
   userId: string;
 
-  @ManyToOne(() => PollOption, (option) => option.votes, { onDelete: 'CASCADE' })
+  @ManyToOne(() => PollOption, (option) => option.votes, {
+    onDelete: 'CASCADE',
+  })
   @JoinColumn({ name: 'poll_option_id' })
   pollOption: Relation<PollOption>;
 }

@@ -1,31 +1,76 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
-import { PollsApplicationService, CreatePollInput, EditPollInput } from './application/polls.application.service';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+  Req,
+} from '@nestjs/common';
+import type {
+  CreatePollInput,
+  EditPollInput,
+} from './application/polls.application.service';
+import { PollsApplicationService } from './application/polls.application.service';
+
+interface VotePollInput {
+  optionId: string;
+}
 
 @Controller('polls')
 export class PollsController {
-  constructor(private readonly pollsApplicationService: PollsApplicationService) {}
+  constructor(
+    private readonly pollsApplicationService: PollsApplicationService,
+  ) {}
 
   @Post()
-  create(@Body() body: CreatePollInput) {
-    return this.pollsApplicationService.createPoll(body);
+  async create(@Body() body: CreatePollInput) {
+    return await this.pollsApplicationService.createPoll(body);
   }
 
   @Patch(':id')
-  edit(@Param('id') id: string, @Body() body: EditPollInput) {
-    return this.pollsApplicationService.editPoll(id, body);
+  async edit(@Param('id') id: string, @Body() body: EditPollInput) {
+    return await this.pollsApplicationService.editPoll(id, body);
   }
 
   @Delete(':id')
-  delete(@Param('id') id: string) {
-    return this.pollsApplicationService.deletePoll(id);
+  async delete(@Param('id') id: string) {
+    return await this.pollsApplicationService.deletePoll(id);
   }
 
   @Get()
-  list(@Query('status') status?: 'not_started' | 'started' | 'finished') {
-    if (status) {
-      return this.pollsApplicationService.listPollsByStatus(status);
-    }
+  async findPollsPaginated(
+    @Query('status') status?: 'not_started' | 'started' | 'finished',
+    @Query('page') page = 1,
+    @Query('limit') limit = 10,
+  ) {
+    const pageNum = Number(page) || 1;
+    const limitNum = Math.min(Number(limit) || 10, 100);
+    return await this.pollsApplicationService.findPollsPaginated(
+      pageNum,
+      limitNum,
+      status,
+    );
+  }
 
-    return this.pollsApplicationService.listPolls();
+  @Get(':id')
+  async getDetails(@Param('id') id: string) {
+    return await this.pollsApplicationService.getPollDetails(id);
+  }
+
+  @Post(':id/vote')
+  async vote(
+    @Param('id') id: string,
+    @Body() body: VotePollInput,
+    @Req() req: any,
+  ) {
+    const userId = req.user?.sub ?? req.user?.id;
+    return await this.pollsApplicationService.votePoll(
+      id,
+      body.optionId,
+      userId,
+    );
   }
 }

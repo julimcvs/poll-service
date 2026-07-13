@@ -6,7 +6,7 @@ import { PollOption } from './entities/poll-option.entity';
 import { PollVote } from './entities/poll-vote.entity';
 import { TypeOrmPollRepository } from './infrastructure/typeorm/poll.repository';
 import { PollsController } from './polls.controller';
-import { PollRepositoryPort } from './domain/poll.repository';
+import { PollRepositoryPort } from './domain/repository/poll.repository';
 
 @Module({
   imports: [TypeOrmModule.forFeature([Poll, PollOption, PollVote])],

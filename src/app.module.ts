@@ -3,8 +3,6 @@ import { CacheModule } from '@nestjs/cache-manager';
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { AppController } from './app.controller';
-import { AppService } from './app.service';
 import { KeycloakAuthGuard } from './auth/keycloak-auth.guard';
 import { PollsModule } from './polls/polls.module';
 
@@ -20,26 +18,24 @@ import { PollsModule } from './polls/polls.module';
       autoLoadEntities: true,
       synchronize: true,
       retryAttempts: 3,
-      retryDelay: 3000
+      retryDelay: 3000,
     }),
     CacheModule.registerAsync({
-      useFactory: async () => {
+      useFactory: () => {
         return {
           stores: [
-            createKeyv(`${process.env.REDIS_URL ?? 'redis://localhost:6379'}`)
+            createKeyv(`${process.env.REDIS_URL ?? 'redis://localhost:6379'}`),
           ],
         };
       },
     }),
     PollsModule,
   ],
-  controllers: [AppController],
   providers: [
-    AppService,
     {
       provide: APP_GUARD,
       useClass: KeycloakAuthGuard,
     },
   ],
 })
-export class AppModule { }
+export class AppModule {}

@@ -1,6 +1,13 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { Poll } from '../domain/poll.model';
-import { PollRepositoryPort } from '../domain/poll.repository';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { Poll } from '../domain/models/poll.model';
+import { PollRepositoryPort } from '../domain/repository/poll.repository';
+import { PollDetailsDto } from '../domain/dto/poll-details.dto';
+import { OptionDetailsDto } from '../domain/dto/option-details.dto';
 
 export interface CreatePollInput {
   question: string;
@@ -18,18 +25,22 @@ export interface EditPollInput {
 
 @Injectable()
 export class PollsApplicationService {
-  constructor(private readonly pollRepository: PollRepositoryPort) { }
+  constructor(private readonly pollRepository: PollRepositoryPort) {}
 
   async createPoll(input: CreatePollInput): Promise<Poll> {
-    this.validateBasicData(input.question, input.startDate, input.endDate, input.options);
+    this.validateBasicData(
+      input.question,
+      input.startDate,
+      input.endDate,
+      input.options,
+    );
 
     const poll = new Poll(
       undefined,
       input.question,
       new Date(input.startDate),
       new Date(input.endDate),
-      input.options.map((text, index) => ({
-        id: `${index + 1}`,
+      input.options.map((text) => ({
         text,
       })),
     );
@@ -38,28 +49,39 @@ export class PollsApplicationService {
   }
 
   async editPoll(id: string, input: EditPollInput): Promise<Poll> {
-    const existing = this.toPoll(await this.pollRepository.findById(id));
+    const existing = await this.pollRepository.findById(id);
     if (!existing) {
       throw new NotFoundException('Poll not found');
     }
-
-    if (existing.status !== 'not_started') {
+    const poll = this.toPoll(existing);
+    if (poll.status !== 'not_started') {
       throw new ConflictException('Poll cannot be edited after it starts');
     }
 
-    const nextQuestion = input.question ?? existing.question;
-    const nextStartDate = input.startDate ? new Date(input.startDate) : existing.startDate;
-    const nextEndDate = input.endDate ? new Date(input.endDate) : existing.endDate;
-    const nextOptions = input.options ?? existing.options.map((option) => option.text);
+    const nextQuestion = input.question ?? poll.question;
+    const nextStartDate = input.startDate
+      ? new Date(input.startDate)
+      : poll.startDate;
+    const nextEndDate = input.endDate ? new Date(input.endDate) : poll.endDate;
+    const nextOptions =
+      input.options ?? poll.options.map((option) => option.text);
 
-    this.validateBasicData(nextQuestion, nextStartDate.toISOString(), nextEndDate.toISOString(), nextOptions);
+    this.validateBasicData(
+      nextQuestion,
+      nextStartDate.toISOString(),
+      nextEndDate.toISOString(),
+      nextOptions,
+    );
 
     const updated = new Poll(
       existing.id,
       nextQuestion,
       nextStartDate,
       nextEndDate,
-      nextOptions.map((text, index) => ({ id: `${index + 1}`, text })),
+      nextOptions.map((text, index) => ({
+        id: existing.options[index]?.id,
+        text,
+      })),
     );
 
     return this.pollRepository.update(updated);
@@ -74,37 +96,93 @@ export class PollsApplicationService {
     await this.pollRepository.delete(id);
   }
 
-  async listPolls(): Promise<Poll[]> {
-    return this.pollRepository.findAll();
+  async findPollsPaginated(
+    pageNum: number,
+    limitNum: number,
+    status?: 'not_started' | 'started' | 'finished',
+  ) {
+    return await this.pollRepository.findPaginated(pageNum, limitNum, status);
   }
 
-  async listPollsByStatus(status: 'not_started' | 'started' | 'finished'): Promise<Poll[]> {
-    const polls = await this.pollRepository.findAll();
-    return polls.map((poll) => this.toPoll(poll)).filter((poll) => poll.status === status);
-  }
+  async getPollDetails(id: string): Promise<PollDetailsDto> {
+    const poll = await this.pollRepository.findById(id);
 
-  private toPoll(poll: Poll | any): Poll {
     if (!poll) {
-      return null as unknown as Poll;
+      throw new NotFoundException('Poll not found');
     }
 
-    if (poll instanceof Poll) {
-      return poll;
+    const optionsDetails = await this.pollRepository.getOptionDetails(id);
+    return this.toPollDetails(poll, optionsDetails);
+  }
+
+  async votePoll(
+    pollId: string,
+    optionId: string,
+    userId: string,
+  ): Promise<void> {
+    if (!userId?.trim()) {
+      throw new BadRequestException('Authenticated user id is required');
     }
 
+    const dbPoll = await this.pollRepository.findById(pollId);
+    if (!dbPoll) {
+      throw new NotFoundException('Poll not found');
+    }
+
+    const option = await this.pollRepository.findOptionById(optionId);
+    if (!option) {
+      throw new NotFoundException('Option not found');
+    }
+
+    const poll = this.toPoll(dbPoll);
+
+    if (poll.status !== 'started') {
+      throw new ConflictException('Poll is not active for voting');
+    }
+
+    await this.pollRepository.vote(optionId, userId);
+  }
+
+  private toPoll(poll: Poll): Poll {
     return new Poll(
       poll.id,
       poll.question,
-      poll.startDate instanceof Date ? poll.startDate : new Date(poll.startDate),
+      poll.startDate instanceof Date
+        ? poll.startDate
+        : new Date(poll.startDate),
       poll.endDate instanceof Date ? poll.endDate : new Date(poll.endDate),
-      (poll.options ?? []).map((option: any, index: number) => ({
-        id: option.id ?? `${index + 1}`,
+      poll.options.map((option) => ({
+        id: option.id,
         text: option.text,
       })),
     );
   }
 
-  private validateBasicData(question: string, startDate: string, endDate: string, options: string[]): void {
+  private toPollDetails(
+    poll: Poll,
+    optionsDetails: { options: OptionDetailsDto[]; total: number },
+  ): PollDetailsDto {
+    return {
+      id: poll.id!,
+      question: poll.question,
+      startDate:
+        poll.startDate instanceof Date
+          ? poll.startDate
+          : new Date(poll.startDate),
+      endDate:
+        poll.endDate instanceof Date ? poll.endDate : new Date(poll.endDate),
+      options: optionsDetails.options,
+      voteCount: optionsDetails.total,
+      status: poll.status,
+    };
+  }
+
+  private validateBasicData(
+    question: string,
+    startDate: string,
+    endDate: string,
+    options: string[],
+  ): void {
     if (!question?.trim()) {
       throw new BadRequestException('Question is required');
     }
@@ -121,8 +199,14 @@ export class PollsApplicationService {
       throw new BadRequestException('End date must be after start date');
     }
 
-    if (!options || options.length < 2 || options.some((option) => !option?.trim())) {
-      throw new BadRequestException('At least two non-empty options are required');
+    if (
+      !options ||
+      options.length < 2 ||
+      options.some((option) => !option?.trim())
+    ) {
+      throw new BadRequestException(
+        'At least two non-empty options are required',
+      );
     }
   }
 }
