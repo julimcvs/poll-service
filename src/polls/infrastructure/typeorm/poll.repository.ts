@@ -3,14 +3,16 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Poll as PollEntity } from '../../entities/poll.entity';
 import { Poll } from '../../domain/poll.model';
-import { PollRepositoryPort } from '../../domain/poll.repository.interface';
+import { PollRepositoryPort } from '../../domain/poll.repository';
 
 @Injectable()
-export class TypeOrmPollRepository implements PollRepositoryPort {
+export class TypeOrmPollRepository extends PollRepositoryPort {
   constructor(
     @InjectRepository(PollEntity)
     private readonly repository: Repository<PollEntity>,
-  ) {}
+  ) {
+    super();
+  }
 
   async save(poll: Poll): Promise<Poll> {
     const entity = this.repository.create({

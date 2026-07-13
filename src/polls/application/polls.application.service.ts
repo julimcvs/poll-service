@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Poll } from '../domain/poll.model';
-import type { PollRepositoryPort } from '../domain/poll.repository.interface';
+import { PollRepositoryPort } from '../domain/poll.repository';
 
 export interface CreatePollInput {
   question: string;
@@ -18,7 +18,7 @@ export interface EditPollInput {
 
 @Injectable()
 export class PollsApplicationService {
-  constructor(private readonly pollRepository: PollRepositoryPort) {}
+  constructor(private readonly pollRepository: PollRepositoryPort) { }
 
   async createPoll(input: CreatePollInput): Promise<Poll> {
     this.validateBasicData(input.question, input.startDate, input.endDate, input.options);
